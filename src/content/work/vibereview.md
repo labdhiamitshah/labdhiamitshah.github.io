@@ -67,6 +67,8 @@ stack:
   - Railway
   - GitHub Actions
 links:
+  - label: Live service
+    href: https://vibereview-production.up.railway.app/
   - label: See it review a PR
     href: https://github.com/labdhishahp/VibeReview/pull/1
   - label: Code
@@ -80,6 +82,8 @@ Code review spends senior attention on basic issues: a hardcoded credential, an 
 ## What it does
 
 Install the GitHub App on a repository and open a pull request. Within about a minute it posts one review: inline comments marked high, medium or low, each with a category (bug, security, performance, maintainability), and a summary that says plainly which files it did not review and why. When the PR closes, it records which comments developers acted on: the commented line was edited before merge, or the comment got a 👍.
+
+It runs on Railway as two services, a web service for GitHub’s events and a worker for the reviews, with Postgres on Supabase. The [live service](https://vibereview-production.up.railway.app/) shows public totals only: reviews posted, tokens used and the acted-on rate. A token-protected live view shows each review as it happens.
 
 The [demo pull request](https://github.com/labdhishahp/VibeReview/pull/1) shows a real run. Its first two reviews honestly say “model unavailable” for both files, because the free model was down. The third caught the planted bugs: a hardcoded key, SQL injection, an off-by-one loop and a call that passes an argument the function no longer takes.
 
