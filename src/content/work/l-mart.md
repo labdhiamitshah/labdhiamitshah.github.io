@@ -1,5 +1,5 @@
 ---
-order: 2
+order: 3
 project: "L-Mart · AI loyalty operations"
 title: "An AI analyst that can investigate and propose, but never decide"
 summary: "A model investigates why a loyalty programme is slipping and drafts a campaign. Deterministic policy code checks it twice, a person approves the exact content, and everything lands in an audit log."

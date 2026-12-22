@@ -1,5 +1,5 @@
 ---
-order: 3
+order: 4
 project: "Document intelligence · Miscot Systems"
 title: "OCR is a pipeline, not a model"
 summary: "During my internship I built an OCR pipeline for printed documents, benchmarked it against DocTR, added field detection and Aadhaar masking, and exposed it all to other services through FastAPI."

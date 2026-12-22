@@ -1,5 +1,5 @@
 ---
-order: 4
+order: 5
 project: "CarbonGrid · IndiaNext Hackathon"
 title: "A campus carbon score and reduction plan, built in 24 hours"
 summary: "At the IndiaNext national hackathon, a team of four built a platform that turns a campus’s energy, water, waste and green-cover data into emissions, a sustainability score and AI-generated recommendations. We placed 2nd out of 234 teams."
