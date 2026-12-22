@@ -68,7 +68,7 @@ stack:
   - Claude API
 links:
   - label: Code
-    href: https://github.com/labdhishahp/ai_loyalty
+    href: https://github.com/labdhiamitshah/ai_loyalty
 linkNote: "The live demo will be linked here after the first deployment."
 ---
 

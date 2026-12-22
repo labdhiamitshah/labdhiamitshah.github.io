@@ -70,9 +70,9 @@ links:
   - label: Live service
     href: https://vibereview-production.up.railway.app/
   - label: See it review a PR
-    href: https://github.com/labdhishahp/VibeReview/pull/1
+    href: https://github.com/labdhiamitshah/VibeReview/pull/1
   - label: Code
-    href: https://github.com/labdhishahp/VibeReview
+    href: https://github.com/labdhiamitshah/VibeReview
 ---
 
 ## The problem
@@ -85,7 +85,7 @@ Install the GitHub App on a repository and open a pull request. Within about a m
 
 It runs on Railway as two services, a web service for GitHub’s events and a worker for the reviews, with Postgres on Supabase. The [live service](https://vibereview-production.up.railway.app/) shows public totals only: reviews posted, tokens used and the acted-on rate. A token-protected live view shows each review as it happens.
 
-The [demo pull request](https://github.com/labdhishahp/VibeReview/pull/1) shows a real run. Its first two reviews honestly say “model unavailable” for both files, because the free model was down. The third caught the planted bugs: a hardcoded key, SQL injection, an off-by-one loop and a call that passes an argument the function no longer takes.
+The [demo pull request](https://github.com/labdhiamitshah/VibeReview/pull/1) shows a real run. Its first two reviews honestly say “model unavailable” for both files, because the free model was down. The third caught the planted bugs: a hardcoded key, SQL injection, an off-by-one loop and a call that passes an argument the function no longer takes.
 
 ## How it got here: the trade-offs
 

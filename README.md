@@ -1,4 +1,4 @@
-# labdhishahp.github.io
+# labdhiamitshah.github.io
 
 My personal site. Static, built with [Astro](https://astro.build), no client-side JavaScript.
 
