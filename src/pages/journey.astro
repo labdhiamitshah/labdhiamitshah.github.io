@@ -48,7 +48,7 @@ const path = [
 const principles = [
   {
     name: "Measure before claiming",
-    body: "I set the refusal threshold from a 28-question gold set, kept a chunker only because it scored 0.826 against 0.783, and let an ablation overturn a cause I had designed myself.",
+    body: "I set the refusal threshold from measured scores on a labelled question set, measured it again whenever the embedding model changed, and let an ablation overturn a cause I had designed myself.",
     seen: [
       { label: "Knowledge Assistant", href: "work/knowledge-assistant/" },
       { label: "L-Mart", href: "work/l-mart/" },
@@ -64,7 +64,7 @@ const principles = [
   },
   {
     name: "Fail honestly",
-    body: "Refusing below 0.55 is better than a confident wrong answer. So is reporting an agent’s 14 / 22 instead of hiding it, and naming the model that failed instead of quietly swapping in another.",
+    body: "Refusing when the evidence is too weak is better than a confident wrong answer. So is reporting an agent’s 14 / 22 instead of hiding it, and naming the model that failed instead of quietly swapping in another.",
     seen: [
       { label: "Knowledge Assistant", href: "work/knowledge-assistant/" },
       { label: "L-Mart", href: "work/l-mart/" },

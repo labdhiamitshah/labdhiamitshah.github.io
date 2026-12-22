@@ -2,61 +2,63 @@
 order: 1
 project: "Knowledge Assistant"
 title: "A document assistant that knows when it doesn’t know"
-summary: "Ask about something the document never mentions and most RAG tools answer anyway. This one refuses before the model is called, at a threshold I measured on a gold set, and checks every citation after."
+summary: "Upload a document and ask about it. Every answer cites the passage it came from, and when the document doesn’t contain the answer, the system refuses before the model is ever called."
 kind: Personal project
-period: "Aug – Sep 2026"
+period: "Aug – Dec 2026"
 ownership: "Solo — design, build, evaluation, deployment"
 status: Live
 proof:
-  - 0.826 recall@3
-  - refuses below 0.55
-  - 28-question gold set
+  - refuses before the model runs
+  - every citation checked
+  - rebuilt around what broke
 tldr:
-  - "Problem: RAG tools answer confidently even when the document doesn’t contain the answer."
-  - "Decision: a deterministic evidence gate before generation, with the cutoff taken from measured scores, plus citation checks after."
-  - "Result: live on Vercel; 0.826 recall@3 on a 28-question gold set, with the main design choices decided by measured comparisons."
+  - "Problem: “chat with your document” tools answer confidently even when the document doesn’t contain the answer."
+  - "Decision: a deterministic evidence gate before generation, with thresholds measured per embedding model, and citation checks after."
+  - "Journey: a Streamlit prototype that became a deployed FastAPI + Next.js service. Chunking, PDF reading, embeddings and refusal were each rebuilt when they failed on real documents or in production."
 metrics:
-  - value: "0.826"
-    label: recall@3 on the 28-question gold set
-  - value: "< 0.55"
-    label: refused without calling the model
-  - value: 0.826 vs 0.783
-    label: sentence chunker vs recursive, A/B
-  - value: 0.83 vs 0.61
-    label: bge-small vs MiniLM embeddings
+  - value: "4 / 5"
+    label: unanswerable test questions refused with no model call
+  - value: "0 / 27"
+    label: answerable test questions wrongly refused
+  - value: "20 / 27"
+    label: right passage in the top 3, held-out questions
 pipeline:
-  - { step: Extract, kind: step, note: layout-aware PDF }
+  - { step: Extract, kind: step, note: PDF layout, DOCX, code }
   - { step: Chunk, kind: step, note: whole sentences }
-  - { step: Retrieve, kind: step, note: recall@3 0.826 }
-  - { step: Evidence gate, kind: check, note: refuse < 0.55 }
-  - { step: Generate, kind: model, note: Claude or Gemini }
+  - { step: Retrieve, kind: step, note: + same-section neighbours }
+  - { step: Evidence gate, kind: check, note: too weak → refuse }
+  - { step: Generate, kind: model, note: GPT-5.5 or Gemini }
   - { step: Check citations, kind: check, note: invalid ones removed }
-pipelineCaption: "The model is one stage. The two checks around it decide whether it runs at all, and what of its answer survives."
+pipelineCaption: "The model is one stage. The checks around it decide whether it runs at all, and what of its answer survives."
 decisions:
+  - decision: Chunking
+    alternatives: "Fixed 500-character windows (first version); a recursive-separator splitter (A/B)"
+    chose: Whole sentences packed to ~500 characters, linked to their neighbours
+    evidence: windows cut words and sentences; the A/B differed by one question, so I kept mine
+  - decision: Missing context
+    alternatives: "Raise top-k; expand only around hits close to the best score"
+    chose: Add neighbouring chunks, but only within the same section
+    evidence: the score rule dropped a worked example; top-5 added little for 50% more text
+  - decision: Reading PDFs
+    alternatives: Guess headings and line breaks from line length
+    chose: Use the layout PyMuPDF already gives (blocks, font size, bold)
+    evidence: the guess produced hundreds of fake headings on a real paper
   - decision: When to refuse
-    alternatives: Let the model decide from the prompt; pick a cutoff that looks reasonable
-    chose: A gate before any model call, at 0.55
-    evidence: absent ≤ 0.506 (one outlier) · answerable ≥ 0.622
-  - decision: How to chunk
-    alternatives: Recursive-separator chunker
-    chose: Whole sentences, ~500 chars, linked to neighbours
-    evidence: recall@3 0.826 vs 0.783
-  - decision: Which embeddings
-    alternatives: all-MiniLM-L6-v2
-    chose: bge-small (384-d)
-    evidence: recall@3 0.83 vs 0.61
-  - decision: Citations
-    alternatives: Trust the model to cite correctly
-    chose: Check every label after generation; strip the invalid ones
-    evidence: caught [S999]-style citations slipping through
+    alternatives: "A fixed 0.35 “low confidence” hint (first version); leave it to the prompt"
+    chose: A gate before any model call, thresholds measured per embedding model
+    evidence: testable; answerable and absent questions separate cleanly but for one
+  - decision: Embeddings
+    alternatives: "MiniLM → bge-small (local) → Gemini API → bge via Hugging Face"
+    chose: OpenAI text-embedding-3-small, each chunk under its document title
+    evidence: each move forced by quality, serverless, quotas or a dead provider
   - decision: Fallbacks
-    alternatives: Silently switch provider when one fails
-    chose: Embeddings fall back only at indexing; the answering model never does
-    evidence: you always know which model answered
-  - decision: Serverless fit
-    alternatives: Keep FAISS and local PyTorch
-    chose: Exact NumPy search, embeddings over an API
-    evidence: same results at this scale · ~650 MB removed
+    alternatives: Switch provider silently whenever one fails
+    chose: Embeddings fall back only when indexing; the answering model never does
+    evidence: two models’ vectors can’t be compared; you always know who answered
+  - decision: Running serverless
+    alternatives: Keep Streamlit, FAISS and local PyTorch
+    chose: FastAPI + Next.js, exact NumPy search, Postgres for state
+    evidence: identical search results; no model weights in the function
 stack:
   - Python
   - FastAPI
@@ -65,7 +67,7 @@ stack:
   - PostgreSQL (Supabase)
   - Next.js
   - Vercel
-  - Claude / Gemini APIs
+  - OpenAI / Gemini APIs
 links:
   - label: Live demo
     href: https://rag-ivory-phi.vercel.app
@@ -79,60 +81,101 @@ Most “chat with your document” tools fail the same way. Ask about something 
 
 So I set two requirements. Every claim has to trace back to a passage you can read. And the system needs a principled way to decide there isn’t enough evidence to answer, before the model gets the chance to improvise.
 
-## Constraints
+## What it does today
 
-- **Serverless on Vercel:** small functions and a 4.5 MB request limit, so uploads are capped at 4 MB.
-- **Quota-limited model APIs:** every extra model call had to earn its place.
-- **One document per session:** retrieval quality, not corpus size, decides whether an answer is grounded.
+You upload a PDF, a Word file or a source file and ask questions about it. The text is split into chunks, each chunk is embedded, and a question is matched against them. If the best match is too weak, the system refuses without calling the model. Otherwise the model answers from the matched passages only, citing them as `[S1]`, `[S2]`, and every citation is checked against the passages it was actually given. It also handles follow-ups (“explain that in more detail”), summaries and two-sided comparisons.
 
-## The decisions
+None of that was the first version. Almost every stage was rebuilt at least once, usually because it failed on a real document or in production.
 
-### Refuse before generating
+## How it got here: the trade-offs
 
-I wrote a gold set of 28 questions: 23 the documents can answer, 5 whose answers are deliberately absent. Then I recorded the best retrieval score each question got. With bge-small embeddings, the absent questions topped out at `0.506` and the weakest answerable one scored `0.622`. The hard floor sits in that gap, at `0.55`. Below it, the system refuses without calling the model; between `0.55` and `0.65` it answers but flags low confidence.
+### 1. Chunking, three times
 
-A refusal that depends on how a model reads a prompt can’t be tested. A threshold can. Scores from different embedding models aren’t comparable, so the floors are stored per model (Gemini’s are `0.60` and `0.70`).
+**First:** fixed 500-character windows with a 50-character overlap. Simple, but windows cut words and sentences in half and left tiny leftover chunks, so a retrieved passage often started mid-thought.
 
-**What it couldn’t catch:** one absent question, asking for a company’s stock price, scored `0.758`. No threshold separates it, so the prompt also carries an explicit refusal rule. The gate is the first line, not the only one.
+**Second:** pack whole sentences into chunks of about 500 characters, splitting on words only when one sentence is too long, and merging tiny leftovers into the previous chunk. Each chunk records its page, section, character offsets and its neighbours.
 
-### Check citations instead of asking for them
+**Then I tested an alternative:** a recursive-separator splitter, the common default in RAG libraries, against mine on the same questions with everything else held fixed. Mine put the right passage in the top three for one more question; both got it into the final context equally often. That isn’t a real difference, so I kept the chunker I already had and stopped tuning chunk shape.
 
-Every passage sent to the model is labelled `[S1]`, `[S2]` and so on. After generation, each label in the answer is checked against the ones that were provided, and anything citing a passage that doesn’t exist is removed. In comparisons, each side gets its own labels (`[A#]`, `[B#]`) so a claim about one side can’t cite the other’s evidence. Writing this check found a real bug: three-digit citations like `[S999]` had been slipping past.
+### 2. Getting the whole answer into the context
 
-### Keep the chunker that measured better
+**Problem:** on a finance PDF, “what do the variables mean?” was answered with “not available in the document”. The definitions were there, in the chunk right after the formula. Top-k similarity only returns chunks that *look like* the question, and a list of definitions doesn’t.
 
-Chunks are whole sentences packed into about 500 characters with a 50-character overlap, each carrying its section, page, offsets and links to its neighbours. Against a recursive-separator chunker on the same gold set it scored `0.826` recall@3 against `0.783`. Both got the right passage into the context equally often; the sentence chunker ranked it higher.
+**Change:** after search, each hit pulls in its neighbouring chunks, merged in reading order within a size budget. Two refinements came from testing it:
 
-### Let question depth change retrieval
+- Without a similarity floor, an unanswerable question expanded around noise and dragged in almost the whole document. Expansion now only happens around real matches.
+- Neighbours from the *next topic* crept in (“Simple Interest” pulled in “Present Value”). I tried expanding only around hits close to the best score; it fixed that, but dropped the worked example from “explain in detail”, so I turned it off. Limiting expansion to the same section fixed the original problem without that cost.
 
-Brief, normal and detailed questions retrieve different amounts of evidence, not just different answer lengths. Brief questions search wider (top 5) because of one measured failure: a short question was refused when its answer ranked fourth. I rejected an LLM classifier for this: one more call against the quota, and a decision I couldn’t inspect.
+**Also tried:** retrieving five chunks instead of three answered one more question but sent about 50% more text to the model. Adding keyword search (BM25) next to vector search found nothing extra on my questions and was slower. Neither went in.
 
-### Fall back for embeddings, never for the answer
+### 3. Reading real PDFs
 
-If the primary embedding model is down, the fallback is used only when a document is first indexed, and the provider is recorded on it, because vectors from two models live in different spaces. The answering model never falls back: you pick Claude or Gemini, and if it’s unavailable you get an error that names it.
+My first section detection guessed structure from line length: a short line probably ends a paragraph, a short line on its own is probably a heading. It worked on the document I had generated myself. On real PDFs (two-column research papers, a 59-page NIST report) it produced hundreds of fake headings, attached a running page header to a large share of chunks, and left hyphenation splits like “impres- sive” everywhere.
 
-### Fit the platform
+The fix was to stop guessing: PyMuPDF already exposes text blocks, font sizes and bold flags, so headings come from those, and text repeated on many pages is dropped as a header or footer. **Lesson: a heuristic tested on one document I made isn’t tested.**
 
-The first prototype was Streamlit, FAISS and local sentence-transformers. To deploy serverless I replaced FAISS with exact cosine search in NumPy (same results at single-document scale) and moved embeddings to an API, which removed roughly 650 MB of PyTorch. Vectors live in Postgres, and the FastAPI backend has no public route: the browser only talks to the Next.js server, which adds the API key.
+### 4. Deciding when to refuse
 
-## How I checked it
+**First:** a fixed similarity of `0.35`, picked by feel, that only flagged “low confidence”. The model was still called every time.
 
-| What | Result | What it shows |
-| --- | --- | --- |
-| Retrieval on the gold set | recall@3 `0.826` | The right passage is usually in the top three |
-| Sentence vs recursive chunker | `0.826` vs `0.783` | Chunk shape changes ranking, not just recall |
-| bge-small vs all-MiniLM-L6-v2 | `0.83` vs `0.61` | The embedding model was the biggest single lever |
-| Task routing (answer / summarize / compare) | `15 / 15` | Requests reach the right path without an LLM classifier |
-| Score gap, absent vs answerable | `≤ 0.506` vs `≥ 0.622` | A clean place for the refusal line, apart from one outlier at `0.758` |
+**Then:** I wrote a labelled set of questions, some answerable from the documents and some whose answers are deliberately absent, and recorded the best match score for each. Absent questions scored clearly below answerable ones, so the refusal threshold sits in that gap. Below it, the system refuses and **no model call is made**. Just above it, it answers but marks the answer low-confidence.
 
-The evaluation itself makes no model calls, so it’s cheap to re-run.
+**Why a threshold and not the prompt:** whether a model obeys “refuse if unsure” can’t be tested reliably. A threshold can.
+
+**What changed later:**
+
+- Scores from different embedding models aren’t comparable, so the thresholds were measured again for each new model and are stored per model.
+- One absent question (“what is Acme’s stock price?”, asked of Acme’s financial report) scores like an answerable one under every model I tried. No threshold can catch it, so the prompt also carries a refusal rule. The gate is the first line, not the only one.
+- On a resume, “what’s her email?” was refused even though the right chunk was found: the question names no one, so it scored just under the threshold. Questions that refer to the subject as “her” or “the candidate” now have the document’s title added before searching, without lowering the threshold.
+- Misspelled questions also fell below it. When nothing passes, misspelled words are corrected towards words the document actually uses and the search runs once more. The corrected search still has to pass the same threshold on its own.
+
+### 5. Five embedding models, each for a reason
+
+1. **all-MiniLM-L6-v2, run locally.** The starting point.
+2. **bge-small, run locally.** Same vector size, measured on my questions: it found the right passage in the top three noticeably more often. The biggest single improvement in the project.
+3. **Gemini’s embedding API.** Deploying serverless meant I couldn’t ship PyTorch and a model (about 650 MB). Calling an API removed that and made cold starts much faster. But the free tier caps embeddings per day.
+4. **bge-small through Hugging Face’s API.** The same model as before, so the thresholds still held, with Gemini as a fallback. Then the Hugging Face credits ran out.
+5. **OpenAI text-embedding-3-small**, today. When Hugging Face and my Claude key both stopped working, the health check still said everything was fine, because it only checked that keys existed. I made it actually call each provider, and moved to OpenAI.
+
+That last move had a cost. On the held-out questions, Gemini found the right passage in the top three for 24 of 27 and OpenAI for 20. I accepted lower retrieval for a provider I could rely on, then won a little back by embedding each chunk under its document’s title. (Adding the section heading as well made ranking worse on long papers, so only the title stayed.)
+
+### 6. Fallbacks: one rule for embeddings, the opposite for answers
+
+If the main embedding provider is down, a document can be indexed with the fallback. But the choice is made **only when indexing**, and recorded on the document, because vectors from two models are different coordinate systems: searching one model’s vectors with another model’s query gives meaningless scores.
+
+The answering model never falls back. You pick GPT-5.5 or Gemini, and if it’s unavailable you get an error that names it. Silently answering with a different model would label the answer with a model that didn’t write it. Both models read the same evidence, so this rule protects the user’s choice rather than correctness.
+
+### 7. From prototype to a deployed service
+
+The prototype was a Streamlit app with FAISS and local models. To deploy it on Vercel’s serverless functions:
+
+- **FAISS → NumPy.** The index I used was already brute-force search, which is one matrix multiplication. NumPy gave identical results at one-document scale and dropped a compiled dependency.
+- **Memory → Postgres.** Serverless instances don’t keep state, so documents, vectors, sessions and conversation history moved to Postgres.
+- **Streamlit → FastAPI + Next.js**, with the backend not publicly reachable. The browser talks only to the Next.js server, which adds the API key, so the key never reaches the browser.
+- **Rate limits in Postgres, not memory.** Many short-lived instances each counting in their own memory would allow far more requests than the limit.
+
+Deploying also surfaced bugs no local run showed: every upload returned 404 because the proxy built `/api/api/...` paths, settings were read before the `.env` file was loaded, and Supabase’s connection string carried a parameter Postgres rejects.
+
+### 8. Questions that aren’t lookups
+
+“Summarize this” returned the three chunks most similar to the word “summary”. No search can return “the whole document”, so summaries now walk the document in reading order, taking the opening of every section. For “compare A and B”, one search returned mostly whichever subject the document discussed more. Each side now gets its own search, and citations are labelled `[A1]` and `[B1]` so a claim about A can’t cite B’s evidence.
+
+## A mistake worth admitting
+
+Midway through, I deleted the tests and the evaluation scripts to make the repository look simpler. The next day I changed the embedding model and had no way to check whether retrieval had got worse, or what the new thresholds should be. I restored them, and the evaluation set has stayed in the repository since.
+
+## How I check it
+
+- **A labelled question set**, with the correct answer stored as a snippet of text rather than a chunk ID, so re-chunking doesn’t invalidate it.
+- **Separate tuning and held-out questions.** Decisions are made on the tuning set; the held-out set is run once per final configuration.
+- **No model calls in the retrieval evaluation**, so it’s cheap to re-run on every change.
 
 ## What’s limited
 
-- **One weakness, plainly:** most of these runs are recorded in commit messages rather than a results file you can re-run from a fresh clone. It’s the first thing I’d fix.
-- One document per session; multi-document support is on a branch, not merged.
+- The question sets are small (dozens of questions over five documents). Most of my comparisons differ by one or two questions; only the bge-vs-MiniLM change was clearly bigger than that.
+- One document per session. Multi-document support is on an unmerged branch.
 - Exact search is linear in the number of chunks: right for one document, wrong for a library.
-- Twenty-eight questions is a small gold set. The thresholds fit these documents, not every document.
+- No OCR, so scanned PDFs are rejected.
 
 ## What I took from it
 
