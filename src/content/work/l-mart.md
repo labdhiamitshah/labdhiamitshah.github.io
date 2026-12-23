@@ -6,7 +6,7 @@ summary: "A model investigates why a loyalty programme is slipping and drafts a 
 kind: Personal project
 period: "Sep 2026 – present"
 ownership: "Personal project — design, build, evaluation"
-status: In development
+status: Live
 proof:
   - policy checked twice
   - hash-bound approvals
@@ -65,11 +65,11 @@ stack:
   - Supabase Auth
   - Model Context Protocol
   - Next.js
-  - Claude API
+  - Claude and OpenAI-compatible APIs
 links:
-  - label: Code
-    href: https://github.com/labdhiamitshah/ai_loyalty
-linkNote: "The live demo will be linked here after the first deployment."
+  - label: Live demo
+    href: https://ai-loyalty-chi.vercel.app
+linkNote: "The code is in a private repository."
 ---
 
 ## The problem
@@ -128,10 +128,9 @@ The same tool registry is exposed over the Model Context Protocol so other clien
 
 ## What’s limited
 
-- Still in development; the first deployment is in progress.
+- The live demo runs on a free model with a small daily request limit, so a run can fail once that is used up.
 - One scored run per question, so no variance data yet.
 - The grader matches key facts in text, which is crude.
-- An adapter for OpenAI-compatible gateways exists and is tested against a fake, but hasn’t made a live call.
 
 ## What I took from it
 
