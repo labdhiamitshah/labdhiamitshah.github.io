@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
+import KnowledgeAssistantDiagram from "../../components/KnowledgeAssistantDiagram.astro";
 import Pipeline from "../../components/Pipeline.astro";
 import Status from "../../components/Status.astro";
 import { url } from "../../site";
@@ -16,6 +17,8 @@ export async function getStaticPaths() {
 const { entry, next } = Astro.props;
 const { Content } = await render(entry);
 const d = entry.data;
+// Architecture diagram first, the long story folded away.
+const short = entry.id === "knowledge-assistant";
 const split = (s: string) => {
   const i = s.indexOf(":");
   return i > 0 && i < 18 ? [s.slice(0, i), s.slice(i + 1).trim()] : [null, s];
@@ -30,9 +33,31 @@ const split = (s: string) => {
         <span class="label">{d.project}</span>
       </div>
       <h1>{d.title}</h1>
-      <p class="lede">{d.summary}</p>
+      <p class="lede">{short ? "Ask your document a question, then keep the conversation going. If the answer isn’t in it, it tells you." : d.summary}</p>
+      {
+        short && (
+          <p class="links" style="margin-top: 1.25rem;">
+            {d.links.map((l) => <a href={l.href}>{l.label} ↗</a>)}
+          </p>
+        )
+      }
     </header>
 
+    {
+      short && (
+        <>
+          <KnowledgeAssistantDiagram />
+          <details class="more-story">
+            <summary>Read the full story</summary>
+            <div class="prose">
+              <Content />
+            </div>
+          </details>
+        </>
+      )
+    }
+
+    {!short && <>
     <section class="scan" aria-label="Summary">
       <div class="tldr">
         <h2 class="label">TL;DR</h2>
@@ -128,6 +153,7 @@ const split = (s: string) => {
         <Content />
       </div>
     </section>
+    </>}
 
     <nav class="story-next" aria-label="More work">
       <a href={url("work/")}><span class="label">Back</span><span class="t">All work</span></a>
@@ -137,3 +163,36 @@ const split = (s: string) => {
     </nav>
   </article>
 </Base>
+
+<style>
+  .more-story {
+    margin-top: 3rem;
+  }
+
+  .more-story summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .more-story .prose {
+    columns: 2 26rem;
+    column-gap: 4rem;
+    margin-top: 1.5rem;
+  }
+
+  .more-story .prose :global(h3:first-child) {
+    margin-top: 0;
+  }
+
+  .more-story .prose :global(:is(h3, h3 + p:has(+ ul))) {
+    break-after: avoid;
+  }
+
+  .more-story .prose :global(:is(ul, p, blockquote)) {
+    break-inside: avoid;
+  }
+
+  .more-story summary:hover {
+    color: var(--accent);
+  }
+</style>
