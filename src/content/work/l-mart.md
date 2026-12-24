@@ -72,66 +72,46 @@ links:
 linkNote: "The code is in a private repository."
 ---
 
-## The problem
+### The problem
 
-A question like *“Why has engagement among Gold members in the UK dropped over the last three months?”* is usually answered by an analyst with SQL and a lot of context. A model can do real parts of that work. But the moment it can also act, launching a campaign or changing an offer, the question stops being “can it answer?” and becomes “what should it be allowed to do on its own?”
+An AI that only answers can be wrong. An AI that also acts can send the wrong offer to thousands of customers. So the real question is: what should it be allowed to do on its own?
 
-L-Mart is a fictional retailer with a synthetic loyalty programme that I built to work through that end to end: investigation, recommendation, and the controls around acting on it.
+L-Mart is a made-up retailer I built to work that out. My rule: the AI asks questions and explains the answers. Code and people decide the rest.
 
-## The rule everything follows
+### 1. Tool calling
 
-The model chooses which questions to ask and how to interpret the answers. It never computes a number, writes SQL, decides what’s allowed, or writes to business tables directly. Every decision below follows from that.
+**Problem:** an AI writing its own SQL can join tables wrongly and return a number that looks right.
 
-## The decisions
+- **Considered:** letting it write SQL.
+- **First:** strict mode, where the AI provider forces the inputs to be valid. It rejected my tools as too complex.
+- **Now:** **10 fixed tools**, and my own code checks every input. If one is wrong, the AI is told which field to fix and tries again. Only one tool can write anything, and it only saves a draft.
 
-### Tools, not a database
+### 2. Reading the policies
 
-The agent reaches data only through a registry of ten typed tools, built without an agent framework: validated arguments, a statement timeout on every call, one standard result shape. Behind them are eleven hand-written, versioned SQL metric definitions. Write tools aren’t even shown to the model unless the run is allowed to write. The model can misread a result, but it can’t invent a metric.
+**Problem:** an old policy looks almost the same as the new one, so a normal search can pick the wrong one.
 
-### Policy in code, checked twice
+- **First:** the right policy was in the top 3 for 16 of 22 questions.
+- **Now:** **country and date are filtered first**, then keyword and meaning-based search are combined. That found 21 of 22.
 
-Discount ceilings by tier, at most two contacts a week, audience size limits, a required holdout, senior approval above a threshold: all of it lives in one module. The validator runs when a proposal is created and again at execution, against the data as it is then. The policy documents the agent reads are generated from the same module, so what it’s told and what’s enforced can’t drift.
+### 3. Running the agent
 
-### Approve the content, not the request
+**Problem:** an investigation takes many steps, but the hosting stops any request after 60 seconds.
 
-An approval is bound to a hash of the proposal’s content, so editing the offer afterwards invalidates it. Execution is idempotent, so a retry can’t send a campaign twice, and every step goes to an append-only audit log. Roles come from Supabase Auth, with row-level security as a second layer. Sends are simulated; no real customer is contacted.
+- **Considered:** one long loop, or a framework like LangGraph.
+- **Now:** **one step per request**, saved in Postgres. If something crashes, it continues from the last step.
 
-### One model turn per request
+### 4. Checking the campaign
 
-Vercel functions stop at 60 seconds and an investigation takes several model turns. Each request advances a run by exactly one turn, and the conversation is rebuilt from stored steps every time. A time-limited claim stops two requests advancing the same run at once. Budgets for steps, tokens and cost are fixed when a run starts, and model calls time out at 50 seconds so the code reports a timeout instead of the platform killing it.
+**Problem:** rules in a prompt are suggestions. The AI can ignore them.
 
-### Measure the ground truth first
+- **Considered:** writing the rules in the prompt.
+- **Now:** **rules in code**: discount limits by tier, 2 contacts a week, audience size and a control group. They run when the draft is made and again before sending.
 
-To grade an investigation you need the right answer. The data generator plants causes on purpose, and I measured each one by counterfactual ablation: regenerate the data with that mechanism switched off, averaged over five seeds, and see how much of the drop disappears.
+### 5. Human approval
 
-| Planted mechanism | Measured effect | What it shows |
-| --- | --- | --- |
-| February tier review | `+18.7 pp` | The largest cause, and a composition effect |
-| Reactivation programme stopped | `+12.4 pp` | Real, but not the biggest |
-| Beauty category stockout | `+7.8 pp` | Real and smaller |
-| Points-expiry change | `+2.3 / −3.7 pp` (sd ≈ `2.8`) | Noise. I had designed it as a cause; it became a red herring |
+**Problem:** someone approves a 10% offer, then it is changed to 20%. Is it still approved?
 
-### Retrieve policy with dates in mind
-
-Policies change, so retrieval filters on country and effective dates first (a withdrawn policy can’t be cited as current), then combines full-text and vector search with reciprocal rank fusion. Fixing jurisdiction filtering and capping chunks per document raised recall@3 from `0.727` to `0.955` on a 22-question set.
-
-### MCP as an adapter
-
-The same tool registry is exposed over the Model Context Protocol so other clients can use it. The agent itself calls the registry directly, so its full tool trace stays in one place.
-
-## How I checked it
-
-- **A deterministic grader** scores each stored investigation against criteria written for that question. No model grades another model.
-- **The agent scored 14 / 22 on its first scored run** and didn’t identify the largest cause. That’s a baseline, and the kind of miss the benchmark exists to catch.
-- **The grader had a bug of its own:** at first every run was scored against the headline question’s rubric. Runs with no matching rubric are now reported as unscored.
-- **216 automated tests**, none of which calls a model; a scripted fake provider stands in.
-
-## What’s limited
-
-- The live demo runs on a free model with a small daily request limit, so a run can fail once that is used up.
-- One scored run per question, so no variance data yet.
-- The grader matches key facts in text, which is crude.
-
-## What I took from it
+- **Considered:** approving the request itself.
+- **Now:** the approval is **locked to the exact content**. Change the offer and it no longer counts. A retry can’t send it twice.
 
 > The useful question isn’t whether the model is smart enough. It’s which decisions it should never be the one making.

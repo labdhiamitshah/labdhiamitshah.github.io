@@ -1,0 +1,415 @@
+---
+// A project page: architecture diagram, then a few short sections.
+// Drawn twice because one SVG scaled down would be unreadable on a phone.
+import type { CaseStudy } from "../case-studies";
+
+interface Props {
+  study: CaseStudy;
+}
+const { study } = Astro.props;
+const drawings = [
+  { id: "wide", ...study.wide },
+  { id: "tall", ...study.tall },
+];
+---
+
+<figure class="arch">
+  {
+    drawings.map((d) => (
+      <svg class={d.id} viewBox={d.box} role="img" aria-label={study.alt}>
+        <defs>
+          <marker id={`tip-${d.id}`} viewBox="0 0 8 8" refX="2" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+            <path class="tip" d="M0 0L8 4L0 8Z" />
+          </marker>
+        </defs>
+        {d.panels.map(([x, y, w, h]) => <rect class="panel" x={x} y={y} width={w} height={h} rx="8" />)}
+        {d.lines.map((p) => <path class="line" d={p} marker-end={`url(#tip-${d.id})`} />)}
+        {d.joins.map((p) => <path class="line" d={p} />)}
+        {d.nodes.map(([x, y, w, h, title, sub, kind]) => (
+          <g class={kind}>
+            <rect class="node" x={x} y={y} width={w} height={h} rx={kind === "end" ? h / 2 : 5} />
+            <text class="t" x={x + w / 2} y={y + h / 2 + (sub ? -3 : 5)}>{title}</text>
+            {sub && <text class="s" x={x + w / 2} y={y + h / 2 + 16}>{sub}</text>}
+          </g>
+        ))}
+        {d.words.map(([x, y, word, cls]) => <text class={`word ${cls}`} x={x} y={y}>{word}</text>)}
+      </svg>
+    ))
+  }
+  <figcaption>
+    {study.key.map(([style, label]) => <span><i class={`k ${style}`}></i>{label}</span>)}
+  </figcaption>
+</figure>
+
+{
+  study.toolCalling && (
+    <section class="part" aria-labelledby="tools">
+      <h2 id="tools">How tool calling works</h2>
+      <ol class="calls">
+        {study.toolCalling.steps.map(([title, sub, style]) => (
+          <li class={`call-${style}`}>
+            <strong>{title}</strong>
+            {sub}
+          </li>
+        ))}
+      </ol>
+      <dl class="tools">
+        {study.toolCalling.tools.map(([purpose, names]) => (
+          <div>
+            <dt>{purpose}</dt>
+            <dd>{names.map((name) => <code>{name}</code>)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+<section class="part" aria-labelledby="features">
+  <h2 id="features">What else it does</h2>
+  <ul class="three">
+    {study.features.map(([name, line]) => <li><strong>{name}</strong>{line}</li>)}
+  </ul>
+</section>
+
+<section class="part" aria-labelledby="tradeoffs">
+  <h2 id="tradeoffs">Trade-offs I made</h2>
+  <ul class="trade">
+    {study.tradeoffs.map(([chose, over, cost]) => (
+      <li>
+        <span><strong>{chose}</strong> over {over}</span>
+        <span class="cost">{cost}</span>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<section class="part" aria-labelledby="business">
+  <h2 id="business">Why a business would want it</h2>
+  <ul class="three">
+    {study.business.map(([name, line]) => <li><strong>{name}</strong>{line}</li>)}
+  </ul>
+</section>
+
+<div class="notes">
+  <section aria-labelledby="result">
+    <h2 id="result">Does it work?</h2>
+    <p set:html={study.tested} />
+  </section>
+  <section aria-labelledby="learned">
+    <h2 id="learned">What I fixed along the way</h2>
+    <ul>
+      {study.fixed.map((line) => <li>{line}</li>)}
+    </ul>
+  </section>
+</div>
+
+<style>
+  .arch {
+    margin: 0;
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--strong-rule);
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: var(--sans);
+  }
+
+  .tall {
+    display: none;
+  }
+
+  .panel {
+    fill: var(--surface);
+  }
+
+  .line {
+    fill: none;
+    stroke: var(--faint);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  .tip {
+    fill: var(--faint);
+  }
+
+  .node {
+    fill: var(--card);
+    stroke: var(--faint);
+  }
+
+  text {
+    fill: var(--text);
+  }
+
+  .t,
+  .s {
+    text-anchor: middle;
+  }
+
+  .t {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .s {
+    font-size: 13px;
+    fill: var(--muted);
+  }
+
+  .word {
+    font-size: 14px;
+    fill: var(--muted);
+  }
+
+  .word.head {
+    font-size: 15px;
+    font-weight: 600;
+    fill: var(--text);
+  }
+
+  .ai .node {
+    stroke: var(--text);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+  }
+
+  .check .node {
+    fill: var(--accent);
+    stroke: var(--accent);
+  }
+
+  .check text {
+    fill: var(--accent-ink);
+  }
+
+  .person .node {
+    fill: var(--text);
+    stroke: var(--text);
+  }
+
+  .person text {
+    fill: var(--bg);
+  }
+
+  .store .node {
+    stroke: var(--text);
+    stroke-width: 1.5;
+  }
+
+  .end .node {
+    fill: var(--bg);
+    stroke: var(--text);
+  }
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.75rem;
+    margin-top: 1.5rem;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+
+  figcaption span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .k {
+    width: 1.25rem;
+    height: 0.8rem;
+    border-radius: 2px;
+  }
+
+  .k.ai {
+    border: 1.5px dashed var(--text);
+  }
+
+  .k.check {
+    background: var(--accent);
+  }
+
+  .k.person {
+    background: var(--text);
+  }
+
+  .k.panel-key {
+    background: var(--rule);
+  }
+
+  .part {
+    margin-top: 3.5rem;
+  }
+
+  .part ul {
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .part strong {
+    font-weight: 600;
+  }
+
+  .calls {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1.75rem;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .calls li {
+    position: relative;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid var(--faint);
+    border-radius: 5px;
+    background: var(--card);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  .calls strong {
+    display: block;
+    font-size: 1rem;
+  }
+
+  .calls li + li::before {
+    content: "→";
+    position: absolute;
+    right: calc(100% + 0.4rem);
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 1rem;
+    color: var(--faint);
+  }
+
+  .calls .call-ai {
+    border: 1.5px dashed var(--text);
+  }
+
+  .calls .call-check {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .tools {
+    margin: 1.75rem 0 0;
+  }
+
+  .tools div {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: 0.25rem 2rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .tools dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .tools code {
+    font-family: var(--mono);
+    font-size: 0.875rem;
+  }
+
+  .three {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem 3rem;
+  }
+
+  .three li {
+    color: var(--muted);
+  }
+
+  .three strong {
+    display: block;
+    color: var(--text);
+  }
+
+  .trade li {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem 3rem;
+    padding: 0.85rem 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .trade .cost {
+    color: var(--muted);
+  }
+
+  .notes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    gap: 2.5rem 4rem;
+    margin-top: 3.5rem;
+  }
+
+  h2 {
+    font-size: 1.375rem;
+  }
+
+  .notes p,
+  .notes ul {
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .notes li + li {
+    margin-top: 0.5rem;
+  }
+
+  .notes :global(strong) {
+    font-weight: 600;
+  }
+
+  @media (max-width: 60rem) {
+    .wide {
+      display: none;
+    }
+
+    .tall {
+      display: block;
+      max-width: 26rem;
+    }
+
+    .notes,
+    .tools div,
+    .trade li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .calls {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 26rem;
+    }
+
+    .calls li + li::before {
+      content: "↓";
+      right: auto;
+      left: 50%;
+      top: -1.6rem;
+      transform: none;
+    }
+
+    .three {
+      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    }
+  }
+</style>

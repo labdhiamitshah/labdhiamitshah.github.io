@@ -1,7 +1,8 @@
 ---
 import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
-import KnowledgeAssistantDiagram from "../../components/KnowledgeAssistantDiagram.astro";
+import { caseStudies } from "../../case-studies";
+import CaseStudy from "../../components/CaseStudy.astro";
 import Pipeline from "../../components/Pipeline.astro";
 import Status from "../../components/Status.astro";
 import { url } from "../../site";
@@ -18,7 +19,7 @@ const { entry, next } = Astro.props;
 const { Content } = await render(entry);
 const d = entry.data;
 // Architecture diagram first, the long story folded away.
-const short = entry.id === "knowledge-assistant";
+const study = caseStudies[entry.id];
 const split = (s: string) => {
   const i = s.indexOf(":");
   return i > 0 && i < 18 ? [s.slice(0, i), s.slice(i + 1).trim()] : [null, s];
@@ -33,9 +34,9 @@ const split = (s: string) => {
         <span class="label">{d.project}</span>
       </div>
       <h1>{d.title}</h1>
-      <p class="lede">{short ? "Ask your document a question, then keep the conversation going. If the answer isn’t in it, it tells you." : d.summary}</p>
+      <p class="lede">{study?.lede ?? d.summary}</p>
       {
-        short && (
+        study && (
           <p class="links" style="margin-top: 1.25rem;">
             {d.links.map((l) => <a href={l.href}>{l.label} ↗</a>)}
           </p>
@@ -44,9 +45,9 @@ const split = (s: string) => {
     </header>
 
     {
-      short && (
+      study && (
         <>
-          <KnowledgeAssistantDiagram />
+          <CaseStudy study={study} />
           <details class="more-story">
             <summary>Read the full story</summary>
             <div class="prose">
@@ -57,7 +58,7 @@ const split = (s: string) => {
       )
     }
 
-    {!short && <>
+    {!study && <>
     <section class="scan" aria-label="Summary">
       <div class="tldr">
         <h2 class="label">TL;DR</h2>
