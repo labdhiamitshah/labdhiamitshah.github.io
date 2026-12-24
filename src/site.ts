@@ -4,7 +4,7 @@ export const site = {
   name: "Labdhi Shah",
   description:
     "Labdhi Shah — AI & Data Science, Mumbai. I'm interested in what happens after you call the model: grounding, evaluation, and the checks around it.",
-  email: "labdhishah102005@gmail.com",
+  email: "labdhiamitshah@gmail.com",
   github: "https://github.com/labdhiamitshah",
   linkedin: "https://www.linkedin.com/in/labdhiamitshah/",
   // Served from /public. Replace public/resume.pdf with the final résumé.

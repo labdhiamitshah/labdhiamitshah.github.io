@@ -72,7 +72,7 @@ links:
   - label: Live demo
     href: https://rag-ivory-phi.vercel.app
   - label: Code
-    href: https://github.com/labdhiamitshah/rag
+    href: https://github.com/labdhiamitshah/knowledge-assistant
 ---
 
 ### The problem
