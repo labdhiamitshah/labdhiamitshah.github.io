@@ -2,18 +2,18 @@
 order: 4
 project: "Document intelligence · Miscot Systems"
 title: "OCR is a pipeline, not a model"
-summary: "During my internship I built an OCR pipeline for printed documents, benchmarked it against DocTR, added field detection and Aadhaar masking, and exposed it all to other services through FastAPI."
+summary: "During my internship I worked on a KYC document-processing system: preprocessing for its PaddleOCR pipeline, a YOLO field detector trained on documents I labelled, Aadhaar masking, and FastAPI services around them."
 kind: Internship
 period: "Dec 2025 – Feb 2026 · Mumbai"
 ownership: "Software Developer Intern, Python team — image processing and OCR pipeline, backend integration"
 status: Internship
 proof:
-  - PaddleOCR (DBNet + PARSeq)
-  - benchmarked against DocTR
+  - PaddleOCR
+  - YOLO trained on my own labels
   - Aadhaar masking
 tldr:
   - "Problem: take an uploaded document, find the fields that matter, read them reliably, and never expose sensitive data on the way."
-  - "My part: the OCR pipeline and its preprocessing, a benchmark against DocTR, YOLO field detection, Aadhaar masking, signature cropping, FastAPI endpoints, and a retrieval chatbot."
+  - "My part: image preprocessing for the company’s PaddleOCR pipeline, labelling data and training YOLO for field detection, Aadhaar masking, signature cropping, FastAPI endpoints, and a hybrid chatbot."
   - "Lesson: building an AI feature isn’t just choosing a model; most of the work is around it."
 metrics: []
 pipeline:
@@ -22,7 +22,7 @@ pipeline:
   - { step: Locate fields, kind: model, note: YOLO }
   - { step: Detect text, kind: model, note: DBNet }
   - { step: Recognise text, kind: model, note: PARSeq }
-  - { step: Mask sensitive data, kind: check, note: e.g. Aadhaar }
+  - { step: Mask data, kind: check, note: e.g. Aadhaar }
   - { step: Structured JSON, kind: step, note: via FastAPI }
 pipelineCaption: "Each stage is its own model or step, not one black box."
 stack:
@@ -39,7 +39,7 @@ linkNote: "This was company work, so there’s no code to link and no internal n
 
 ## The problem
 
-A user uploads a document or a photo of one. The system has to find the fields that matter, read them accurately, protect anything sensitive, such as an Aadhaar number, and hand back structured data another application can use.
+The company’s KYC system takes Aadhaar cards, PAN cards and supporting documents, uploaded across several pages, and ends on one page with the extracted details. To get there, it has to find the fields that matter, read them accurately, protect anything sensitive, such as an Aadhaar number, and hand back structured data another application can use.
 
 My main contribution was on the image-processing and OCR side of that pipeline, and on connecting those pieces into the Python backend.
 
@@ -51,9 +51,11 @@ OCR accuracy depends heavily on the image. Real documents arrive at different re
 
 ### Treat OCR as stages
 
-“Run OCR” is really two problems: finding *where* the text is, and reading *what* it says. I built the pipeline for printed documents on PaddleOCR, with DBNet detecting text regions and PARSeq recognising the characters, then added YOLO-based detection to locate specific fields first.
+“Run OCR” is really two problems: finding *where* the text is, and reading *what* it says. The company’s system already used PaddleOCR, and I helped with that pipeline. The stages I worked with were DBNet for detecting text regions and PARSeq for recognising the characters, and I explored DocTR as an alternative.
 
-I didn’t take the stack on faith: I benchmarked the pipeline against DocTR on accuracy and performance.
+### Train a small detector
+
+To locate specific fields, I labelled a very small batch of documents, trained a YOLO model on it, and then ran it on documents it hadn’t seen. With so little data, I see it as a proof of concept: the next step would be more varied samples and a proper held-out test set.
 
 ### Mask sensitive data before anything else sees it
 
